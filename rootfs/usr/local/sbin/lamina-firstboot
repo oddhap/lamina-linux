@@ -1,0 +1,23 @@
+#!/bin/bash
+# First start: let the owner choose user name and password.
+export LANG=C.UTF-8 TERM=linux NEWT_COLORS='root=,blue'
+# Keep systemd's start-up messages from drawing over the dialog.
+kill -s RTMIN+21 1; trap 'kill -s RTMIN+20 1' EXIT; sleep 1; clear
+w() { whiptail --title "Welcome to Lamina Linux" "$@" 3>&1 1>&2 2>&3; }
+while :; do
+    u=$(w --nocancel --inputbox "Choose a user name.\n\nUse lower case letters a-z and digits, no spaces." 11 62 "") || continue
+    [[ $u =~ ^[a-z][a-z0-9-]{0,30}$ ]] && ! getent passwd "$u" >/dev/null && ! getent group "$u" >/dev/null && break
+    w --msgbox "That user name cannot be used. Try another." 8 55
+done
+while :; do
+    a=$(w --nocancel --passwordbox "Choose a password (at least 6 characters)." 9 62) || continue
+    [ ${#a} -ge 6 ] || { w --msgbox "The password is too short." 8 40; continue; }
+    b=$(w --nocancel --passwordbox "Type the password once more." 9 62) || continue
+    [ "$a" = "$b" ] && break
+    w --msgbox "The passwords did not match. Try again." 8 50
+done
+useradd -m -s /bin/bash "$u" || exit 1
+for g in sudo adm audio video render plugdev netdev bluetooth input; do getent group $g >/dev/null && usermod -aG $g "$u"; done
+printf '%s:%s\n' "$u" "$a" | chpasswd || { userdel -r "$u"; exit 1; }
+mkdir -p /var/lib/lamina; touch /var/lib/lamina/setup-done
+clear

@@ -1,0 +1,8 @@
+#!/bin/sh
+# First start: let the system fill the stick.
+set -e
+p=$(findmnt -no SOURCE /); d=/dev/$(lsblk -no PKNAME "$p")
+[ "$(lsblk -no PARTLABEL "$p")" = lamina-root ] && [ "$(lsblk -no PARTN "$p" | tr -d ' ')" = 2 ] || { echo "unexpected root $p"; exit 1; }
+growpart "$d" 2 || [ $? = 1 ]
+resize2fs "$p"
+mkdir -p /var/lib/lamina; touch /var/lib/lamina/grown

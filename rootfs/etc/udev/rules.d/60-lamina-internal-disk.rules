@@ -1,0 +1,4 @@
+# Running from USB: never write to the internal disk. It holds Windows and the
+# machine's own firmware. install-internal.sh replaces this file.
+SUBSYSTEM=="block", KERNELS=="7c4000.mmc", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", KERNELS=="7c4000.mmc", ACTION=="add", RUN+="/usr/sbin/blockdev --setro $devnode"

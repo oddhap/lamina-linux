@@ -1,0 +1,7 @@
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=8
+GRUB_TIMEOUT_STYLE=menu
+GRUB_RECORDFAIL_TIMEOUT=8
+GRUB_DISTRIBUTOR=Lamina
+GRUB_DISABLE_OS_PROBER=true
+GRUB_CMDLINE_LINUX="clk_ignore_unused pd_ignore_unused regulator_ignore_unused arm64.nopauth quiet loglevel=4"

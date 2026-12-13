@@ -1,0 +1,39 @@
+#!/bin/bash
+# Menu entries with the Lamina device tree. Ubuntu's kernel is wrapped in a stub
+# that picks its own device tree, so the inner kernel is extracted and used.
+set -e
+. /usr/share/grub/grub-mkconfig_lib
+. /etc/default/lamina
+D=/boot/lamina
+mapfile -t V < <(ls /boot/vmlinuz-* | sed 's#.*/vmlinuz-##' | sort -rV | awk -v p="$LAMINA_KERNEL" '{if($0==p)f=1;else r=r $0 "\n"} END{if(f)print p; printf "%s",r}')
+for r in $D/raw-*; do [ -e "$r" ] && [ ! -e "/boot/vmlinuz-${r#$D/raw-}" ] && rm -f "$r"; done
+U=$(grub-probe --target=fs_uuid /boot)
+entry() { # title, version, extra arguments
+cat <<M
+menuentry '$1' --class gnu-linux {
+    set gfxpayload=keep
+    insmod part_gpt
+    insmod ext2
+    insmod fdt
+    search --no-floppy --fs-uuid --set=root $U
+    linux $(make_system_path_relative_to_its_root $D/raw-$2) root=UUID=$U ro rootwait $GRUB_CMDLINE_LINUX $3
+    initrd $(make_system_path_relative_to_its_root /boot/initrd.img-$2)
+    devicetree $(make_system_path_relative_to_its_root $D/lamina.dtb)
+}
+M
+}
+first=
+for v in "${V[@]}"; do
+    [ -e "/boot/initrd.img-$v" ] || continue
+    if [ ! -s "$D/raw-$v" ] || [ "/boot/vmlinuz-$v" -nt "$D/raw-$v" ]; then
+        objcopy -O binary -j .linux "/boot/vmlinuz-$v" "$D/raw-$v.tmp" >&2
+        [ "$(head -c2 "$D/raw-$v.tmp")" = MZ ] || { echo "no inner kernel in $v" >&2; rm -f "$D/raw-$v.tmp"; continue; }
+        mv "$D/raw-$v.tmp" "$D/raw-$v"
+    fi
+    if [ -z "$first" ]; then first=$v; entry "Lamina Linux ($v)" "$v" ""
+    else entry "Lamina Linux, untested kernel ($v)" "$v" ""; fi
+done
+[ -n "$first" ] && entry "Lamina Linux, safe display ($first)" "$first" "lamina.nodisplay"
+# The machine's UEFI starts the path Windows used; keep that copy of GRUB current.
+w=/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi; b=/boot/efi/EFI/BOOT/BOOTAA64.EFI
+if [ -e "$w" ] && [ -e "$b" ] && ! cmp -s "$w" "$b"; then cp "$b" "$w" >&2; fi

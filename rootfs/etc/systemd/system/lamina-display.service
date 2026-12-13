@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the Lamina display driver
+ConditionKernelCommandLine=!lamina.nodisplay
+Before=display-manager.service lamina-firstboot.service getty@tty1.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lamina-display
+TimeoutStartSec=60
+[Install]
+WantedBy=multi-user.target

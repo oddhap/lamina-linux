@@ -1,0 +1,15 @@
+# Never commit firmware, images, backups or keys.
+*.img
+*.img.*
+*.iso
+*.mbn
+*.jsn
+*.elf
+*.tlv
+*.dtb
+*.log
+*firmware/
+lamina-build.*/
+.DS_Store
+authorized_keys
+id_*

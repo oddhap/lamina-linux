@@ -1,0 +1,49 @@
+--- a/dts/lamina.dts
++++ b/dts/lamina.dts
+@@ -4584,6 +4584,10 @@
+ 							#sound-dai-cells = <0x01>;
+ 							iommus = <0x34 0x1001 0x00>;
+ 							phandle = <0x1bc>;
++
++							dai@0 {
++								reg = <0x00>;
++							};
+ 						};
+ 					};
+ 
+@@ -5514,6 +5518,35 @@
+ 	timer {
+ 		compatible = "arm,armv8-timer";
+ 		interrupts = <0x01 0x01 0x08 0x01 0x02 0x08 0x01 0x03 0x08 0x01 0x00 0x08>;
++	};
++
++	sound {
++		compatible = "qcom,sm8250-sndcard";
++		model = "Lamina";
++
++		mm1-dai-link {
++			link-name = "MultiMedia1";
++
++			cpu {
++				sound-dai = <0x1bc 0x00>;
++			};
++		};
++
++		dp-dai-link {
++			link-name = "DisplayPort Playback";
++
++			cpu {
++				sound-dai = <0x1b9 0x68>;
++			};
++
++			platform {
++				sound-dai = <0x1be>;
++			};
++
++			codec {
++				sound-dai = <0x18e>;
++			};
++		};
+ 	};
+ 
+ 	hdmi-bridge {

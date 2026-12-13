@@ -1,0 +1,9 @@
+[Unit]
+Description=Use the whole disk
+ConditionPathExists=!/var/lib/lamina/grown
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lamina-grow
+[Install]
+WantedBy=multi-user.target

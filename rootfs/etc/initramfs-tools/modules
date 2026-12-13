@@ -1,0 +1,18 @@
+# The GPU clocks must be there before the kernel gives up on the GPU's IOMMU.
+gpucc_sc7180
+qcom_aoss
+qcom_apcs_ipc_mailbox
+qcom_hwspinlock
+smem
+qcom_rpmh_regulator
+qcom_refgen_regulator
+phy_qcom_qusb2
+dwc3
+dwc3_qcom
+xhci_plat_hcd
+onboard_usb_dev
+usb_storage
+uas
+usbhid
+hid_generic
+sdhci_msm

@@ -1,0 +1,9 @@
+[Unit]
+Description=Give the Bluetooth chip an address
+After=bluetooth.service
+ConditionPathExists=/sys/class/bluetooth
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lamina-bluetooth
+[Install]
+WantedBy=bluetooth.target bluetooth.service multi-user.target

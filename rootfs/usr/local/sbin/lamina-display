@@ -1,0 +1,20 @@
+#!/bin/sh
+# Hand the screen over from UEFI to the real display driver (SC7180).
+k() { echo "lamina-display: $*" >/dev/kmsg; }
+tr '\0' '\n' </proc/device-tree/compatible 2>/dev/null | grep -qx 'qcom,sc7180' || { k "not an SC7180, skipped"; exit 0; }
+P=/sys/bus/platform
+modprobe gpucc_sc7180
+# The GPU driver, and with it the display, fails without the GPU's IOMMU.
+i=0
+until [ -e $P/drivers/arm-smmu/5040000.iommu ]; do
+    i=$((i + 1)); [ $i -gt 10 ] && { k "GPU IOMMU missing, keeping the UEFI picture"; exit 1; }
+    echo 5040000.iommu >$P/drivers_probe; sleep 0.5
+done
+modprobe -a display_connector simple_bridge
+# Reset the display block (DISP_CC_MDSS_CORE_BCR) so that nothing UEFI left
+# running keeps reading memory behind the new driver's back.
+busybox devmem 0xaf02000 32 1; sleep 0.01; busybox devmem 0xaf02000 32 0; sleep 0.01
+modprobe phy_qcom_qmp_combo && modprobe dispcc_sc7180 && modprobe msm || { k "driver failed to load"; exit 1; }
+i=0
+until [ -e /dev/dri/renderD128 ] || [ $i -gt 40 ]; do i=$((i + 1)); sleep 0.25; done
+k "ready: $(cat /sys/class/drm/card*-HDMI-A-1/status 2>/dev/null)"

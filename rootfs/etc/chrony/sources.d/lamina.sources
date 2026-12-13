@@ -1,0 +1,3 @@
+# Ubuntu only lists encrypted servers, which fail when the clock is wrong at start
+# (this machine has no working hardware clock yet).
+pool pool.ntp.org iburst maxsources 4

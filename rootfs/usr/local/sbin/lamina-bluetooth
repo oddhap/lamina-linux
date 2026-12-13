@@ -1,0 +1,20 @@
+#!/bin/sh
+# The Bluetooth chip has no address of its own and stays off without one.
+# Use a locally administered address derived from the wired network address.
+# btmgmt hangs when it has no terminal, so give it one.
+b() { timeout 10 script -qec "btmgmt --index 0 $*" /dev/null </dev/null; }
+unblock() { for r in /sys/class/rfkill/*; do [ "$(cat $r/type)" = bluetooth ] && echo 0 >$r/soft; done; }
+modprobe -a uhid hidp
+unblock
+for i in $(seq 1 15); do
+    o=$(b config)
+    case "$o" in *"missing options: public-address"*) break ;; esac
+    [ $i = 15 ] && exit 1; sleep 1
+done
+for n in /sys/class/net/en*; do m=$(cat "$n/address" 2>/dev/null) && [ -n "$m" ] && break; done
+[ -n "$m" ] || exit 1
+a="$(printf '%02x' $((0x${m%%:*} | 2))):${m#*:}"
+b public-addr "$a"
+sleep 3; unblock
+for i in 1 2 3 4 5; do timeout 5 bluetoothctl power on >/dev/null 2>&1; timeout 5 bluetoothctl show | grep -q "Powered: yes" && exit 0; sleep 2; done
+exit 1

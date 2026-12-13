@@ -1,0 +1,18 @@
+[Unit]
+Description=Choose user name and password
+ConditionPathExists=!/var/lib/lamina/setup-done
+After=lamina-display.service systemd-vconsole-setup.service console-setup.service keyboard-setup.service
+Before=display-manager.service getty@tty1.service
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/dmesg -n 1
+ExecStart=/usr/local/sbin/lamina-firstboot
+StandardInput=tty-force
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TimeoutStartSec=infinity
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+RequiredBy=display-manager.service
