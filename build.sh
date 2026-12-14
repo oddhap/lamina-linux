@@ -59,7 +59,7 @@ c apt-get install -qy --no-install-recommends \
     linux-image-$KERNEL linux-image-generic linux-firmware-minimal linux-firmware-qualcomm-wireless \
     linux-firmware-qualcomm-graphics linux-firmware-qualcomm-misc linux-firmware-realtek wireless-regdb \
     grub-efi-arm64 grub-efi-arm64-bin efibootmgr binutils busybox-static cloud-guest-utils rsync gdisk dosfstools \
-    ubuntu-standard systemd-resolved rfkill network-manager wpasupplicant iw bluez blueman rmtfs tqftpserv \
+    ubuntu-standard systemd-resolved rfkill network-manager wpasupplicant iw python3 zstd bluez blueman rmtfs tqftpserv \
     qrtr-tools zram-tools chrony whiptail console-setup keyboard-configuration curl mesa-utils \
     libgl1-mesa-dri mesa-vulkan-drivers pipewire-pulse wireplumber libspa-0.2-bluetooth pavucontrol "language-pack-${LOCALE%%_*}"
 c apt-mark manual linux-image-$KERNEL linux-modules-$KERNEL
@@ -75,7 +75,7 @@ c apt-get install -qy --install-recommends xubuntu-desktop
 
 # --- our files ----------------------------------------------------------------
 cp -r --no-preserve=ownership "$HERE/rootfs/." "$T/"; chmod 600 "$T/etc/netplan/01-network-manager-all.yaml"
-chmod 755 "$T"/usr/local/sbin/lamina-* "$T/etc/grub.d/09_lamina"
+chmod 755 "$T"/usr/local/sbin/lamina-* "$T/etc/grub.d/09_lamina" "$T"/etc/kernel/post*.d/zz-lamina-wide
 install -m755 "$HERE/install-internal.sh" "$T/usr/local/sbin/lamina-install-internal"
 mkdir -p "$T/boot/lamina"; dtc -q -I dts -O dtb "$HERE/dts/lamina.dts" -o "$T/boot/lamina/lamina.dtb"
 cp -r --no-preserve=ownership "$W/fw/." "$T/usr/lib/firmware/"
@@ -89,7 +89,7 @@ ln -sf "/usr/share/zoneinfo/$ZONE" "$T/etc/localtime"; echo "$ZONE" >"$T/etc/tim
 printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' "$KEYMAP" >"$T/etc/default/keyboard"
 
 # --- services and boot --------------------------------------------------------
-c systemctl enable lamina-display lamina-bluetooth lamina-grow lamina-firstboot rmtfs tqftpserv NetworkManager bluetooth systemd-resolved zramswap lightdm
+c systemctl enable lamina-display lamina-speed lamina-bluetooth lamina-grow lamina-firstboot rmtfs tqftpserv NetworkManager bluetooth systemd-resolved zramswap lightdm
 # Suspend is untested. Nothing may update firmware behind our back. Not a cloud machine.
 c systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target systemd-networkd-wait-online.service \
     NetworkManager-wait-online.service fwupd.service fwupd-refresh.timer secureboot-db.service

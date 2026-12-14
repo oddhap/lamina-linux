@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the Lamina desktop smooth
+After=lamina-display.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lamina-speed
+[Install]
+WantedBy=multi-user.target

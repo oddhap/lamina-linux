@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+"""Allow 3440x1440 on the screen, through a changed copy of the display driver.
+
+Usage: lamina-wide on | off        turn it on or off from the next start
+       lamina-wide <kernel>        make the copy for one kernel (done automatically)
+       lamina-wide --clean         remove copies for kernels that are gone
+The copy differs in one number (max_mixer_width of the SC7180) and has no
+signature, since the original one no longer matches. If the driver in a new
+kernel looks different, no copy is made and the normal driver is used.
+"""
+import glob, hashlib, os, struct, subprocess, sys
+
+OUT = "/var/lib/lamina/wide"
+FLAG = "/var/lib/lamina/wide-on"
+WIDTH = 3440
+MAGIC = b"~Module signature appended~\n"
+
+
+def make(ver):
+    src = glob.glob(f"/lib/modules/{ver}/kernel/drivers/gpu/drm/msm/msm.ko*")
+    ko, tag = f"{OUT}/{ver}.ko", f"{OUT}/{ver}.src"
+    if len(src) != 1:
+        return f"{ver}: no display driver found"
+    raw = open(src[0], "rb").read()
+    digest = hashlib.sha256(raw + str(WIDTH).encode()).hexdigest()
+    if os.path.exists(tag) and open(tag).read() == digest:
+        return None
+    for f in (ko, tag, f"{OUT}/{ver}.trying"):
+        if os.path.exists(f):
+            os.remove(f)
+    if src[0].endswith(".zst"):
+        raw = subprocess.run(["zstd", "-dqc", src[0]], stdout=subprocess.PIPE, check=True).stdout
+    elif not src[0].endswith(".ko"):
+        return f"{ver}: unknown compression, normal driver will be used"
+    data = bytearray(raw)
+    # struct dpu_caps sc7180_dpu_caps
+    old = struct.pack("<II4BII", 2560, 9, 0, 1, 1, 0, 2560, 50 * 1024)
+    if data.count(old) != 1 or b"dpu_use_virtual_planes" not in data:
+        msg = f"{ver}: driver has changed, normal driver will be used"
+    else:
+        i = data.index(old)
+        data[i:i + 4] = struct.pack("<I", WIDTH)
+        if data.endswith(MAGIC):
+            end = len(data) - len(MAGIC)
+            size = struct.unpack(">I", data[end - 4:end])[0]
+            del data[end - 12 - size:]
+        with open(ko + ".tmp", "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.rename(ko + ".tmp", ko)
+        msg = f"{ver}: wide display driver ready"
+    with open(tag, "w") as f:
+        f.write(digest)
+    return msg
+
+
+def clean():
+    for f in glob.glob(OUT + "/*"):
+        if not os.path.isdir("/lib/modules/" + os.path.basename(f).rsplit(".", 1)[0] + "/kernel"):
+            os.remove(f)
+
+
+def say(msg):
+    if msg:
+        print("lamina-wide:", msg)
+
+
+if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+    sys.exit(__doc__)
+if os.geteuid() != 0:
+    sys.exit("lamina-wide: run with sudo")
+os.makedirs(OUT, exist_ok=True)
+arg = sys.argv[1]
+if arg == "on":
+    for f in glob.glob(OUT + "/*.trying"):
+        os.remove(f)
+    for v in sorted(os.listdir("/lib/modules")):
+        say(make(v))
+    open(FLAG, "w").close()
+    say("on from the next start")
+elif arg == "off":
+    if os.path.exists(FLAG):
+        os.remove(FLAG)
+    say("off from the next start")
+elif arg == "--clean":
+    clean()
+elif os.path.isdir("/lib/modules/" + arg):
+    say(make(arg))
+else:
+    sys.exit(f"lamina-wide: no kernel named {arg}")

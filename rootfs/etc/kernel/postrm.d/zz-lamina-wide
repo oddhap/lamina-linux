@@ -1,0 +1,6 @@
+#!/bin/sh
+# Remove 3440x1440 display drivers for kernels that are gone.
+# Never stop an update.
+[ -e /var/lib/lamina/wide-on ] || exit 0
+/usr/local/sbin/lamina-wide --clean || echo "lamina-wide failed, the normal display driver will be used"
+exit 0

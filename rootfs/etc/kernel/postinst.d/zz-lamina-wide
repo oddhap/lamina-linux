@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keep the 3440x1440 display driver through kernel updates, if it is turned on.
+# Never stop an update.
+[ -e /var/lib/lamina/wide-on ] || exit 0
+/usr/local/sbin/lamina-wide "$1" || echo "lamina-wide failed, the normal display driver will be used"
+exit 0

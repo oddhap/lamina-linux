@@ -14,7 +14,7 @@ stick that runs Xubuntu, and can then move it to the internal disk.
 
 | Part | Status |
 |---|---|
-| Display over HDMI, with GPU acceleration | Works |
+| Display over HDMI, with GPU acceleration | Works, up to 2560 pixels wide. 3440x1440 is [optional](#screen-resolution) |
 | USB (high speed only), keyboard, mouse | Works |
 | Wired network | Works |
 | Wi-Fi | Works, 4-12 MB/s. Very slow while a USB stick was plugged in |
@@ -124,10 +124,35 @@ the stick. Keep the stick as a rescue stick.
 - Normal system updates are fine. The tested kernel stays the default, and newer ones
   show up in the start menu as "untested". See `/etc/default/lamina`.
 - If the screen stays black, choose "safe display" in the start menu.
+- The processor and GPU are kept at a higher speed, since windows otherwise stutter. This
+  uses a little more power. To undo it, run `sudo systemctl disable lamina-speed` and restart.
+
+## Screen resolution
+
+Tested with one monitor, a BenQ EX3501R (3440x1440). Others may behave differently.
+
+| Resolution | Result |
+|---|---|
+| 1920x1080, 60 and 100 Hz | Works |
+| 2560x1080, 60 Hz | Works |
+| 2560x1080, 75 to 95 Hz | Works with [custom modes](docs/how-it-works.md#screen-modes) |
+| 2560x1080, 100 Hz | **Black screen.** If you choose it by accident, unplug the HDMI cable and plug it in again |
+| 3440x1440, 50 Hz | Works after the step below |
+
+Linux hides everything wider than 2560 pixels on this chip. To allow 3440x1440:
+
+```bash
+sudo lamina-wide on
+```
+
+Restart, and choose the resolution in the display settings. This uses a changed, unsigned
+copy of the display driver, so it is off by default. It is made again for each new kernel.
+If a start with it does not finish, or a new kernel's driver looks different, the normal
+driver is used. `sudo lamina-wide off` turns it off.
 
 ## How well is this tested?
 
-The device tree, drivers and settings run on a real Lamina. `build.sh` and
+The device tree, drivers, settings and `lamina-wide` run on a real Lamina. `build.sh` and
 `install-internal.sh` are generalised versions of the scripts used there. They were tested
 from start to finish in an emulator, using a copy of a real Lamina disk, but not yet on
 real hardware. Reports are welcome. Please do not post firmware, disk images or logs with

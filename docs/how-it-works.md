@@ -32,6 +32,56 @@ There are three separate problems, all handled by `lamina-display`:
 
 Do not run `modprobe -r msm` after a failed start: the kernel crashes in `adreno_remove`.
 
+### Screen modes
+
+The screen output is DisplayPort with two lanes at 5.4 Gbit/s, and a converter to HDMI.
+Seen with a BenQ EX3501R:
+
+| Mode | Pixel clock | Colour | Result |
+|---|---|---|---|
+| 3440x1440, 50 Hz | 271.75 MHz | 24 bit | Works, see below |
+| 2560x1080, 90 Hz, short blanking | 275.75 MHz | 24 bit | Works |
+| 2560x1080, 95 Hz, short blanking | 292 MHz | 24 bit | Works |
+| 1920x1080, 100 Hz | 302 MHz | 24 bit | Works |
+| 2560x1080, 100 Hz, short blanking | 299 and 308 MHz | 24 bit | Black |
+| 2560x1080, 100 Hz, the monitor's own | 371.25 MHz | 18 bit | Black |
+
+The last one does not fit with 24 bit colour, so `msm` goes down to 18 bit without saying
+so. That is not the whole explanation, since the 24 bit variants are black too. The link
+reports no error in any of the cases. The cause is unknown.
+
+To add 95 and 90 Hz, put this in `/etc/X11/xorg.conf.d/50-monitor.conf` and log in again:
+
+```text
+Section "Monitor"
+    Identifier "HDMI-1"
+    Modeline "2560x1080_95" 292.00 2560 2608 2640 2720 1080 1083 1093 1130 +hsync -vsync
+    Modeline "2560x1080_90" 275.75 2560 2608 2640 2720 1080 1083 1093 1127 +hsync -vsync
+EndSection
+```
+
+### 3440x1440
+
+Windows ran this machine at 3440x1440, 50 Hz. Linux refuses for two reasons:
+
+1. `sc7180_dpu_caps.max_mixer_width` is 2560, and wider modes are hidden. One mixer handles
+   3440 in practice. No underruns were seen, but this is beyond the limit set in Linux.
+2. A plane wider than 2560 must be split over two pipes. With SmartDMA off for SC7180, that
+   only works with the module option `dpu_use_virtual_planes=1`.
+
+`lamina-wide` copies `msm.ko`, changes that one number, and removes the signature, which no
+longer matches. This only works while the kernel accepts unsigned modules (Secure Boot off).
+`lamina-display` then loads the copy with the option above. A marker file is written before
+loading and removed afterwards, so a start that hangs leads to the normal driver next time.
+
+### Smoothness
+
+With the default governors, about one frame in twenty was late when a window was moved at
+100 Hz (95th percentile 20 ms between frames). With `performance` for the processor and at
+least 430 MHz for the GPU it was 10.2 ms. `lamina-speed` sets this. With all eight cores
+busy for 90 seconds, the hottest sensor reached 84.5 degrees, and the fast cores kept
+their speed.
+
 ## Kernel
 
 Ubuntu's arm64 kernel image is wrapped in a stub that picks its own device tree.

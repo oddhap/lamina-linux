@@ -3,6 +3,25 @@
 k() { echo "lamina-display: $*" >/dev/kmsg; }
 tr '\0' '\n' </proc/device-tree/compatible 2>/dev/null | grep -qx 'qcom,sc7180' || { k "not an SC7180, skipped"; exit 0; }
 P=/sys/bus/platform
+# 3440x1440 needs a copy of the driver with a higher width limit, made by
+# lamina-wide for each kernel. If the last start with the copy did not finish,
+# the .trying file is still there, and the normal driver is used.
+# Turn on, off, or try again after a failure: lamina-wide on | off
+W=/var/lib/lamina/wide/$(uname -r)
+load_msm() {
+    if [ -e /var/lib/lamina/wide-on ]; then
+        timeout 20 /usr/local/sbin/lamina-wide "$(uname -r)"
+        if [ -e $W.trying ]; then
+            k "wide driver did not finish last time, using the normal one"
+        elif [ -e $W.ko ]; then
+            : >$W.trying; sync
+            modprobe -a $(modinfo -F depends msm | tr , ' ') &&
+                insmod $W.ko dpu_use_virtual_planes=1 && { k "wide driver loaded"; WIDE=1; return 0; }
+            k "wide driver failed, using the normal one"
+        fi
+    fi
+    modprobe msm
+}
 modprobe gpucc_sc7180
 # The GPU driver, and with it the display, fails without the GPU's IOMMU.
 i=0
@@ -14,7 +33,9 @@ modprobe -a display_connector simple_bridge
 # Reset the display block (DISP_CC_MDSS_CORE_BCR) so that nothing UEFI left
 # running keeps reading memory behind the new driver's back.
 busybox devmem 0xaf02000 32 1; sleep 0.01; busybox devmem 0xaf02000 32 0; sleep 0.01
-modprobe phy_qcom_qmp_combo && modprobe dispcc_sc7180 && modprobe msm || { k "driver failed to load"; exit 1; }
+modprobe phy_qcom_qmp_combo && modprobe dispcc_sc7180 && load_msm || { k "driver failed to load"; exit 1; }
 i=0
 until [ -e /dev/dri/renderD128 ] || [ $i -gt 40 ]; do i=$((i + 1)); sleep 0.25; done
 k "ready: $(cat /sys/class/drm/card*-HDMI-A-1/status 2>/dev/null)"
+[ -z "$WIDE" ] || [ ! -e /dev/dri/renderD128 ] || { rm -f $W.trying; sync; }
+exit 0

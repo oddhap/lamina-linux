@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keep the desktop smooth: with the default settings the processor and the GPU
+# clock up too late, and about one frame in twenty is dropped.
+# Undo: systemctl disable --now lamina-speed, then restart the machine.
+for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo performance >"$g"; done
+G=/sys/class/devfreq/5000000.gpu
+[ ! -e $G/min_freq ] || echo 430000000 >$G/min_freq
