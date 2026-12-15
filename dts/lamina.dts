@@ -3939,7 +3939,6 @@
 					reg-names = "rtc", "alarm";
 					interrupts = <0x00 0x61 0x01 0x01>;
 					status = "okay";
-					qcom,uefi-rtc-info;
 					phandle = <0x199>;
 				};
 

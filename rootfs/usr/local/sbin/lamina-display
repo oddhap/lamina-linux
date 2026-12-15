@@ -30,9 +30,22 @@ until [ -e $P/drivers/arm-smmu/5040000.iommu ]; do
     echo 5040000.iommu >$P/drivers_probe; sleep 0.5
 done
 modprobe -a display_connector simple_bridge
-# Reset the display block (DISP_CC_MDSS_CORE_BCR) so that nothing UEFI left
-# running keeps reading memory behind the new driver's back.
-busybox devmem 0xaf02000 32 1; sleep 0.01; busybox devmem 0xaf02000 32 0; sleep 0.01
+# Turn the display block off, so that nothing UEFI left running keeps reading memory
+# behind the new driver's back: first its clocks (DISP_CC_MDSS_*_CBCR, pixel clock
+# first), then its power (MDSS_GDSC). The driver turns it on again.
+# Do not use the block's reset (DISP_CC_MDSS_CORE_BCR) here: it locks up the whole
+# machine in about 1 of 20 starts. Do not read the display block itself either.
+reg() { busybox devmem $((0xaf00000 + $1)) 32 $2; }
+off=
+for c in 0x204c 0x2024 0x2044 0x2040 0x2048 0x201c 0x2014 0x200c; do
+    reg $c $(($(reg $c) & ~1)); [ $c = 0x204c ] && sleep 0.1
+done
+sleep 0.02
+reg 0x3000 $(($(reg 0x3000) | 1))
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ $(($(reg 0x3000) >> 31)) = 0 ] && { off=1; break; }; sleep 0.01
+done
+[ -n "$off" ] || { k "display power stayed on, using reset"; reg 0x3000 $(($(reg 0x3000) & ~1)); reg 0x2000 1; sleep 0.01; reg 0x2000 0; sleep 0.01; }
 modprobe phy_qcom_qmp_combo && modprobe dispcc_sc7180 && load_msm || { k "driver failed to load"; exit 1; }
 i=0
 until [ -e /dev/dri/renderD128 ] || [ $i -gt 40 ]; do i=$((i + 1)); sleep 0.25; done

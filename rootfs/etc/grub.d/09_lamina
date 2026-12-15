@@ -31,7 +31,7 @@ for v in "${V[@]}"; do
         mv "$D/raw-$v.tmp" "$D/raw-$v"
     fi
     if [ -z "$first" ]; then first=$v; entry "Lamina Linux ($v)" "$v" ""
-    else entry "Lamina Linux, untested kernel ($v)" "$v" ""; fi
+    else entry "Lamina Linux, other kernel ($v)" "$v" ""; fi
 done
 [ -n "$first" ] && entry "Lamina Linux, safe display ($first)" "$first" "lamina.nodisplay"
 # The machine's UEFI starts the path Windows used; keep that copy of GRUB current.

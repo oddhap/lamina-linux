@@ -6,7 +6,9 @@
 set -Eeuo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); FW=${1:-}; OUT=$(realpath -m "${2:-$HERE/lamina.img}")
 LOCALE=${LAMINA_LOCALE:-en_US.UTF-8}; KEYMAP=${LAMINA_KEYMAP:-us}; ZONE=${LAMINA_TIMEZONE:-Etc/UTC}
-KERNEL=7.0.0-14-generic SUITE=resolute
+# 7.0.0-48 is the kernel tested most on this machine. Ubuntu drops it from the archive
+# when a newer one comes, so 7.0.0-14 (always there) is the fallback.
+KERNEL=7.0.0-14-generic TESTED=7.0.0-48-generic SUITE=resolute
 die() { echo "ERROR: $*" >&2; exit 1; }
 [ -d "$FW" ] || die "usage: $0 <firmware folder> [output.img]"
 [ "$(id -u)" = 0 ] || die "run as root"
@@ -63,6 +65,11 @@ c apt-get install -qy --no-install-recommends \
     qrtr-tools zram-tools chrony whiptail console-setup keyboard-configuration curl mesa-utils \
     libgl1-mesa-dri mesa-vulkan-drivers pipewire-pulse wireplumber libspa-0.2-bluetooth pavucontrol "language-pack-${LOCALE%%_*}"
 c apt-mark manual linux-image-$KERNEL linux-modules-$KERNEL
+if c apt-get install -qy --no-install-recommends linux-image-$TESTED; then
+    c apt-mark manual linux-image-$TESTED linux-modules-$TESTED; DEFAULT=$TESTED
+else
+    echo "NOTE: $TESTED is no longer in the archive, starting $KERNEL by default"; DEFAULT=$KERNEL
+fi
 
 # Firefox as a normal package from Mozilla (Ubuntu only has it as a snap).
 curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg -o "$T/etc/apt/keyrings/packages.mozilla.org.asc"
@@ -75,7 +82,9 @@ c apt-get install -qy --install-recommends xubuntu-desktop
 
 # --- our files ----------------------------------------------------------------
 cp -r --no-preserve=ownership "$HERE/rootfs/." "$T/"; chmod 600 "$T/etc/netplan/01-network-manager-all.yaml"
-chmod 755 "$T"/usr/local/sbin/lamina-* "$T/etc/grub.d/09_lamina" "$T"/etc/kernel/post*.d/zz-lamina-wide
+sed -i "s/^LAMINA_KERNEL=.*/LAMINA_KERNEL=$DEFAULT/" "$T/etc/default/lamina"
+chmod 755 "$T"/usr/local/sbin/lamina-* "$T/etc/grub.d/09_lamina" "$T"/etc/kernel/post*.d/zz-lamina-wide \
+    "$T"/etc/initramfs-tools/hooks/lamina-watchdog "$T"/etc/initramfs-tools/scripts/init-bottom/lamina-watchdog
 install -m755 "$HERE/install-internal.sh" "$T/usr/local/sbin/lamina-install-internal"
 mkdir -p "$T/boot/lamina"; dtc -q -I dts -O dtb "$HERE/dts/lamina.dts" -o "$T/boot/lamina/lamina.dtb"
 cp -r --no-preserve=ownership "$W/fw/." "$T/usr/lib/firmware/"
@@ -89,7 +98,7 @@ ln -sf "/usr/share/zoneinfo/$ZONE" "$T/etc/localtime"; echo "$ZONE" >"$T/etc/tim
 printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' "$KEYMAP" >"$T/etc/default/keyboard"
 
 # --- services and boot --------------------------------------------------------
-c systemctl enable lamina-display lamina-speed lamina-bluetooth lamina-grow lamina-firstboot rmtfs tqftpserv NetworkManager bluetooth systemd-resolved zramswap lightdm
+c systemctl enable lamina-display lamina-remoteproc lamina-clock lamina-clock-save.timer lamina-speed lamina-bluetooth lamina-grow lamina-firstboot rmtfs tqftpserv NetworkManager bluetooth systemd-resolved zramswap lightdm
 # Suspend is untested. Nothing may update firmware behind our back. Not a cloud machine.
 c systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target systemd-networkd-wait-online.service \
     NetworkManager-wait-online.service fwupd.service fwupd-refresh.timer secureboot-db.service

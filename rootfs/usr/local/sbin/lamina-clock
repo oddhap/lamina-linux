@@ -1,0 +1,20 @@
+#!/bin/sh
+# Keep the time without a network. The clock chip counts seconds, but cannot be set from
+# Linux, so the time that belongs to a known counter value is kept in a file.
+F=/var/lib/lamina/clock R=/sys/class/rtc/rtc0/since_epoch
+case "$1" in
+load)
+    modprobe rtc_pm8xxx; i=0
+    until [ -e $R ] || [ $i -ge 20 ]; do i=$((i + 1)); sleep 0.1; done
+    now=$(date +%s); raw=$(cat $R 2>/dev/null || echo 0)
+    [ -s $F ] && read -r then was <$F || exit 0
+    # Without power the counter starts again from zero. The saved time is then the best guess.
+    [ "$raw" -ge "$was" ] && [ "$was" -gt 0 ] && then=$((then + raw - was)) && how=counter || how="saved time"
+    [ "$then" -gt "$now" ] || [ "$now" -lt 1700000000 ] || exit 0
+    date -s "@$then" >/dev/null && echo "time set from $how: $(date)" ;;
+save)
+    # Only save a time that came from the network.
+    [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] || exit 0
+    echo "$(date +%s) $(cat $R 2>/dev/null || echo 0)" >$F.new && mv $F.new $F ;;
+*) echo "usage: $0 load | save" >&2; exit 1 ;;
+esac

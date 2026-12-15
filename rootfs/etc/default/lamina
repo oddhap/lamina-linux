@@ -1,2 +1,2 @@
 # Kernel that is tested on this machine and started by default.
-LAMINA_KERNEL=7.0.0-14-generic
+LAMINA_KERNEL=7.0.0-48-generic

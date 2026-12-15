@@ -1,0 +1,5 @@
+[Unit]
+Description=Save the time for the next start
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lamina-clock save

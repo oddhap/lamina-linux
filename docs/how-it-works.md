@@ -15,6 +15,7 @@ strings differ from the original LIVA QC710. Differences from the original:
 | `crypto@1d90000` (inline crypto engine) disabled | **Starting it freezes the machine.** The block belongs to UFS, but this board has eMMC. |
 | USB described in the newer combined `snps,dwc3` style, limited to high speed, forced to host mode, regulators and the QFPROM calibration removed | Makes USB come up early and reliably. USB 3 speed is not used. |
 | `vdda-phy` / `vdda-pll` swapped on the USB/DP PHY | They were the wrong way round. |
+| `qcom,uefi-rtc-info` removed from `rtc@6000` | The clock driver otherwise waits forever for UEFI variables. See [Clock](#clock-watchdog-and-crashes). |
 
 ## Display
 
@@ -26,7 +27,13 @@ There are three separate problems, all handled by `lamina-display`:
    `msm` display driver goes with it. `gpucc_sc7180` is therefore in the initramfs,
    and the IOMMU is probed again before the display driver is loaded.
 2. **Endless IOMMU faults.** The UEFI leaves a display pipe running that keeps reading
-   memory. The display block is reset (`DISP_CC_MDSS_CORE_BCR`, `0xaf02000`) first.
+   memory. The display block is turned off first: its clocks (`DISP_CC_MDSS_*_CBCR`,
+   pixel clock first, then a pause), then its power (`MDSS_GDSC`, `0xaf03000`). `msm` turns
+   it on again. An earlier version reset the block (`DISP_CC_MDSS_CORE_BCR`,
+   `0xaf02000`) instead. That locked up the whole machine in about 1 of 20 starts, even
+   with the pixel clock stopped first (3 of 64 test starts, all in the reset). With the
+   power-off: 91 of 91. Do not read the display block's own registers (`0xae0xxxx`)
+   before `msm` has taken over: that hung the machine every time.
 3. **Order.** `phy_qcom_qmp_combo`, `dispcc_sc7180` and `msm` are blacklisted for
    automatic loading and started in that order.
 
@@ -86,8 +93,26 @@ their speed.
 
 Ubuntu's arm64 kernel image is wrapped in a stub that picks its own device tree.
 `09_lamina` extracts the inner kernel with `objcopy` each time `update-grub` runs, and
-starts it with our device tree. The tested kernel (7.0.0-14) stays the default;
-newer ones appear in the menu as "untested". Change `/etc/default/lamina` to switch.
+starts it with our device tree. The tested kernel (7.0.0-48; 7.0.0-14 if the archive no
+longer has it) stays the default; others appear in the menu as "other kernel". Change
+`/etc/default/lamina` to switch.
+
+## Clock, watchdog and crashes
+
+- **Clock.** The PMIC clock (`rtc@6000`) counts seconds but cannot be set from Linux. With
+  `qcom,uefi-rtc-info` the driver waits for UEFI variables Linux cannot reach, so that
+  property is removed from the device tree. `lamina-clock` keeps the time that belongs to
+  a counter value in `/var/lib/lamina/clock` (saved hourly, only after a network time
+  sync) and sets the time early in each start. The counter starts again from zero after a
+  power cut; then the saved time is used.
+- **Watchdog.** Ubuntu blacklists all watchdog drivers. An initramfs hook puts an
+  unpacked `qcom-wdt.ko` (busybox `insmod` cannot read `.zst`) in the startup image, and
+  systemd uses it (`RuntimeWatchdogSec=30s`). With `panic=10` and `softlockup_panic=1`,
+  a crash or a full hang ends in a restart. Tested: back after 83 s (crash) and 103 s (hang).
+- **No crash logs.** `ramoops` does not survive a restart: this machine clears its RAM.
+- **Modem and sound processor.** `qcom_q6v5_pas` is blacklisted and loaded by
+  `lamina-remoteproc.service`. When it ended up in the initramfs, the sound processor
+  started before its firmware could be read and stayed off, and Wi-Fi came up to 50 s late.
 
 ## Wi-Fi, modem and Bluetooth
 

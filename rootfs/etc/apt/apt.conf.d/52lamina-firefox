@@ -1,0 +1,2 @@
+// Keep Firefox from Mozilla up to date as well.
+Unattended-Upgrade::Origins-Pattern:: "site=packages.mozilla.org";

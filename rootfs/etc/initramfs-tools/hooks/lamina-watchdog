@@ -1,0 +1,8 @@
+#!/bin/sh
+# Put the watchdog driver in the startup image, unpacked, for scripts/init-bottom.
+[ "$1" = prereqs ] && exit 0
+m=/lib/modules/$version/kernel/drivers/watchdog/qcom-wdt.ko
+mkdir -p "$DESTDIR/lamina"
+if [ -e "$m.zst" ]; then zstd -dqf "$m.zst" -o "$DESTDIR/lamina/qcom-wdt.ko"
+elif [ -e "$m" ]; then cp "$m" "$DESTDIR/lamina/"; fi
+exit 0

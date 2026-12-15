@@ -22,7 +22,9 @@ stick that runs Xubuntu, and can then move it to the internal disk.
 | Internal disk | Works |
 | Sound over HDMI | Does not work yet, see [the notes](docs/how-it-works.md) |
 | Suspend | Turned off, untested |
-| LTE, hardware clock | LTE untested; the clock is set from the network |
+| Hardware clock | Keeps the time across restarts; after a power cut the last saved time is used until the network corrects it |
+| LTE | Untested |
+| Hangs | Restarts by itself within about 2 minutes (hardware watchdog) |
 
 ## Is it the right machine?
 
@@ -121,8 +123,8 @@ the stick. Keep the stick as a rescue stick.
 
 ## Afterwards
 
-- Normal system updates are fine. The tested kernel stays the default, and newer ones
-  show up in the start menu as "untested". See `/etc/default/lamina`.
+- Normal system updates are fine, Firefox included. The tested kernel stays the default,
+  and other kernels show up in the start menu as "other kernel". See `/etc/default/lamina`.
 - If the screen stays black, choose "safe display" in the start menu.
 - The processor and GPU are kept at a higher speed, since windows otherwise stutter. This
   uses a little more power. To undo it, run `sudo systemctl disable lamina-speed` and restart.
@@ -155,7 +157,9 @@ driver is used. `sudo lamina-wide off` turns it off.
 The device tree, drivers, settings and `lamina-wide` run on a real Lamina. `build.sh` and
 `install-internal.sh` are generalised versions of the scripts used there. They were tested
 from start to finish in an emulator, using a copy of a real Lamina disk, but not yet on
-real hardware. Reports are welcome. Please do not post firmware, disk images or logs with
+real hardware. The changes of 2026-12-15 (boot hang fix, clock, watchdog, kernel
+7.0.0-48) run on a real Lamina (91 of 91 test starts OK), but the full build with them was
+not repeated in the emulator. Reports are welcome. Please do not post firmware, disk images or logs with
 private details.
 
 ## Licence

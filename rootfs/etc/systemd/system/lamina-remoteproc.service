@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the modem and sound processors
+After=local-fs.target systemd-udev-trigger.service
+Before=rmtfs.service tqftpserv.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/modprobe -a qcom_pd_mapper qcom_q6v5_pas
+[Install]
+WantedBy=multi-user.target
